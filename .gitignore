@@ -1,1 +1,7 @@
+<<<<<<< HEAD
 build/
+=======
+Engine_monitor/build/
+.clangd
+.codex/
+>>>>>>> f810ac3d4a05610cd50bd48675a1154c8ec194f8
