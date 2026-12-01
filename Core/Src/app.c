@@ -225,6 +225,7 @@ static uint8_t mpu_init(void)
 /* ---------------- ISR-side callbacks ---------------- */
 void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
 {
+  /* TODO: Move I2C read start out of TIM7 (main loop or HAL_I2C_Mem_Read_IT) after the demo. */
   if (htim->Instance == TIM7) {                 /* 1 kHz sample tick */
     if (hi2c1.State != HAL_I2C_STATE_READY) { missed++; return; }
     /* bus still BUSY: skip this sample instead of letting HAL spin ~25 ms in the
