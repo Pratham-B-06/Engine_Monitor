@@ -34,12 +34,11 @@ def handle(fid, d):
 
 def show():
     f = st["flags"]
-    t = "  --  " if st["temp"] is None else f"{st['temp']:5.1f}C"
     alarms = ("VIB! " if f & 1 else "") + ("TEMP! " if f & 2 else "") + ("SENSOR-FAULT " if f & 16 else "")
     base = "base OK" if f & 4 else f"learning {st['base']:3d}%"
     err = tach_err()
     print(f"RPM {st['rpm']:5d} | tach {st['tach']:5d} {err} | f {st['freq']:6.2f}Hz | "
-          f"rms {st['rms']:.3f}g | 1x {st['amp']:.3f}g | T {t} | {base} | "
+          f"rms {st['rms']:.3f}g | 1x {st['amp']:.3f}g | {base} | "
           f"miss {st['miss']} i2c {st['i2c']} | {alarms}")
 
 def tach_err():
