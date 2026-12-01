@@ -1,5 +1,7 @@
 /*
- * (UART = USART2 on PA2/PA3, the Nucleo USB virtual COM port)
+ * UARTs: USART2 on PA2/PA3 (Nucleo USB virtual COM port) and
+ *        USART1 on PA9 TX (D8) / PA10 RX (D2) to the ESP32.
+ * Every outgoing frame goes to both; 0x0200 commands are accepted from both.
  * Engine monitor application layer (sampling, FFT, RPM, baseline, DS18B20,
  * UART framing, PWM command RX, IR tach).
  *
@@ -27,13 +29,14 @@
 #define ACC_LSB_PER_G    16384.0f      /* +-2 g */
 #define F_MIN_HZ         5u
 #define F_MAX_HZ         180u          /* MPU DLPF = 184 Hz */
-#define AMP_MIN_G        0.005f        /* below this: no valid 1x peak */
+#define AMP_MIN_G        0.02f        /* below this: no valid 1x peak */
 #define BASE_WINDOWS     30u           /* ~30 s */
 #define K_ALARM          2.0f
 #define TEMP_ON_C100     7000          /* 70.0 C */
 #define TEMP_OFF_C100    6500          /* 65.0 C */
 #define TACH_PPR         1u
 #define PWM_ARR          199u          /* TIM1 ARR */
+#define USE_DS18B20      0             /* 1 = read DS18B20 and send 0x0101 frames */
 
 #define MPU_ADDR         (0x68u << 1)
 #define OW_PORT          GPIOA
@@ -81,17 +84,19 @@ static uint8_t  pwm_cmd;
 static uint8_t  base_ready, base_n, vib_alarm, bad_cnt, good_cnt;
 static float    base_rms_sum, base_amp_sum, base_rms, base_amp;
 
+static uint8_t  temp_valid, temp_alarm;   /* stay 0 when USE_DS18B20 == 0 */
+#if USE_DS18B20
 static int16_t  temp_c100;
-static uint8_t  temp_valid, temp_alarm;
 static uint8_t  t_state;               /* 0 idle, 1 converting */
 static uint32_t t_tick;
+#endif
 
 static volatile uint32_t tach_ovf, tach_last, tach_tick;
 static volatile uint16_t tach_rpm;
 static volatile uint8_t  tach_have_last;
 
-static uint8_t rx_buf[12], rx_idx;
-static uint8_t rx_byte;
+typedef struct { uint8_t buf[12], idx, byte; } rx_state_t;
+static rx_state_t rx2, rx1;            /* USART2 (ST-LINK), USART1 (ESP32) */
 
 /* ---------------- helpers ---------------- */
 static uint8_t crc8(const uint8_t *p, uint8_t n)
@@ -111,10 +116,12 @@ static void send_frame(uint16_t id, const uint8_t d[8])
   memcpy(&f[3], d, 8);
   f[11] = crc8(&f[1], 10);
   HAL_UART_Transmit(&huart2, f, sizeof f, 20);
+  HAL_UART_Transmit(&huart1, f, sizeof f, 20);
 }
 
 static void put16(uint8_t *d, uint16_t v) { d[0] = (uint8_t)v; d[1] = (uint8_t)(v >> 8); }
 
+#if USE_DS18B20
 /* ---------------- DS18B20 (1-Wire, bit-banged, TIM6 = 1 MHz) ---------------- */
 static inline void us_delay(uint16_t us)
 {
@@ -180,7 +187,7 @@ static void temp_service(void)
     if (ow_reset()) {
       ow_write(0xCC); ow_write(0xBE);
       for (uint8_t i = 0; i < 9; i++) sp[i] = ow_read();
-      if (ow_crc(sp, 8) == sp[8]) {
+      if (ow_crc(sp, 8) == sp[8] && (sp[4] & 0x9F) == 0x1F) {
         int16_t raw = (int16_t)(sp[0] | (sp[1] << 8));
         temp_c100 = (int16_t)(((int32_t)raw * 100) / 16);
         temp_valid = 1;
@@ -197,13 +204,17 @@ static void temp_service(void)
     t_state = 0;
   }
 }
+#endif /* USE_DS18B20 */
 
 /* ---------------- MPU6050 ---------------- */
+static volatile uint8_t dbg_who, dbg_st;   /* DEBUG: MPU6050 init result */
 static uint8_t mpu_init(void)
 {
   uint8_t who = 0, v;
-  if (HAL_I2C_Mem_Read(&hi2c1, MPU_ADDR, 0x75, I2C_MEMADD_SIZE_8BIT, &who, 1, 50) != HAL_OK) return 0;
-  if (who != 0x68) return 0;
+  HAL_StatusTypeDef st = HAL_I2C_Mem_Read(&hi2c1, MPU_ADDR, 0x75, I2C_MEMADD_SIZE_8BIT, &who, 1, 50);
+  dbg_st = (uint8_t)st; dbg_who = who;
+  if (st != HAL_OK) return 0;
+  if (who != 0x68 && who != 0x70) return 0;
   v = 0x00; HAL_I2C_Mem_Write(&hi2c1, MPU_ADDR, 0x6B, I2C_MEMADD_SIZE_8BIT, &v, 1, 50); /* wake, internal osc */
   HAL_Delay(50);
   v = 0x01; HAL_I2C_Mem_Write(&hi2c1, MPU_ADDR, 0x1A, I2C_MEMADD_SIZE_8BIT, &v, 1, 50); /* DLPF 184 Hz -> 1 kHz base rate */
@@ -260,24 +271,35 @@ void HAL_TIM_IC_CaptureCallback(TIM_HandleTypeDef *htim)
   tach_ovf = 0;
 }
 
-void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
+static void rx_feed(rx_state_t *r)
 {
-  if (huart->Instance != USART2) return;
-  if (rx_idx == 0 && rx_byte != 0xA5) { HAL_UART_Receive_IT(&huart2, &rx_byte, 1); return; }
-  rx_buf[rx_idx++] = rx_byte;
-  if (rx_idx == sizeof rx_buf) {
-    if (crc8(&rx_buf[1], 10) == rx_buf[11]) {
-      uint16_t id = (uint16_t)((rx_buf[1] << 8) | rx_buf[2]);
-      if (id == 0x0200 && rx_buf[3] <= 100) pwm_req = rx_buf[3];
-      rx_idx = 0;
+  if (r->idx == 0 && r->byte != 0xA5) return;
+  r->buf[r->idx++] = r->byte;
+  if (r->idx == sizeof r->buf) {
+    if (crc8(&r->buf[1], 10) == r->buf[11]) {
+      uint16_t id = (uint16_t)((r->buf[1] << 8) | r->buf[2]);
+      if (id == 0x0200 && r->buf[3] <= 100) pwm_req = r->buf[3];
+      r->idx = 0;
     } else {                                             /* resync on next 0xA5 inside buffer */
       uint8_t k = 1;
-      while (k < sizeof rx_buf && rx_buf[k] != 0xA5) k++;
-      rx_idx = (uint8_t)(sizeof rx_buf - k);
-      memmove(rx_buf, &rx_buf[k], rx_idx);
+      while (k < sizeof r->buf && r->buf[k] != 0xA5) k++;
+      r->idx = (uint8_t)(sizeof r->buf - k);
+      memmove(r->buf, &r->buf[k], r->idx);
     }
   }
-  HAL_UART_Receive_IT(&huart2, &rx_byte, 1);
+}
+
+void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
+{
+  if (huart->Instance == USART2)      { rx_feed(&rx2); HAL_UART_Receive_IT(&huart2, &rx2.byte, 1); }
+  else if (huart->Instance == USART1) { rx_feed(&rx1); HAL_UART_Receive_IT(&huart1, &rx1.byte, 1); }
+}
+
+/* overrun aborts IT reception in HAL: restart it so RX never stalls */
+void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart)
+{
+  if (huart->Instance == USART2)      HAL_UART_Receive_IT(&huart2, &rx2.byte, 1);
+  else if (huart->Instance == USART1) HAL_UART_Receive_IT(&huart1, &rx1.byte, 1);
 }
 
 /* ---------------- window processing ---------------- */
@@ -360,6 +382,8 @@ void app_init(void)
   uart2_init();
   HAL_NVIC_SetPriority(USART2_IRQn, 3, 0);
   HAL_NVIC_EnableIRQ(USART2_IRQn);
+  HAL_NVIC_SetPriority(USART1_IRQn, 3, 0);              /* huart1 already set up by MX_USART1_UART_Init() */
+  HAL_NVIC_EnableIRQ(USART1_IRQn);
 
   for (uint16_t i = 0; i < N; i++) hann[i] = 0.5f - 0.5f * cosf(2.0f * 3.14159265f * (float)i / (float)(N - 1));
   arm_rfft_fast_init_f32(&rfft, N);
@@ -370,11 +394,14 @@ void app_init(void)
   __HAL_TIM_SET_COMPARE(&htim1, TIM_CHANNEL_1, 0);
   HAL_TIM_PWM_Start(&htim1, TIM_CHANNEL_1);
 
+#if USE_DS18B20
   HAL_TIM_Base_Start(&htim6);                           /* 1 MHz free-run for us_delay */
+#endif
   __HAL_TIM_ENABLE_IT(&htim3, TIM_IT_UPDATE);
   HAL_TIM_IC_Start_IT(&htim3, TIM_CHANNEL_1);
 
-  HAL_UART_Receive_IT(&huart2, &rx_byte, 1);
+  HAL_UART_Receive_IT(&huart2, &rx2.byte, 1);
+  HAL_UART_Receive_IT(&huart1, &rx1.byte, 1);
 
   sensor_ok = mpu_init();
   if (sensor_ok) HAL_TIM_Base_Start_IT(&htim7);
@@ -382,6 +409,17 @@ void app_init(void)
 
 void app_loop(void)
 {
+  /* DEBUG: report MPU6050 init result via the status frame */
+  static uint32_t dbg_t;
+  if (!sensor_ok && (HAL_GetTick() - dbg_t) > 500) {
+    dbg_t = HAL_GetTick();
+    uint8_t dd[8] = {0};
+    dd[0] = 1 << 4;              /* SENSOR-FAULT flag */
+    put16(&dd[2], dbg_who);      /* shows as "tach" in monitor.py */
+    put16(&dd[4], dbg_st);       /* shows as "miss" in monitor.py */
+    send_frame(0x01FF, dd);
+  }
+
   if (pwm_req != pwm_cmd) {                             /* apply command, relearn baseline */
     pwm_cmd = pwm_req;
     __HAL_TIM_SET_COMPARE(&htim1, TIM_CHANNEL_1, (uint32_t)pwm_cmd * (PWM_ARR + 1u) / 100u);
@@ -392,5 +430,7 @@ void app_loop(void)
     process_window((const int16_t (*)[3])win[idx]);
     w_ready = 0;
   }
+#if USE_DS18B20
   temp_service();
+#endif
 }
