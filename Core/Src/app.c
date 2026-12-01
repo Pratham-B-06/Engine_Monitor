@@ -207,13 +207,10 @@ static void temp_service(void)
 #endif /* USE_DS18B20 */
 
 /* ---------------- MPU6050 ---------------- */
-static volatile uint8_t dbg_who, dbg_st;   /* DEBUG: MPU6050 init result */
 static uint8_t mpu_init(void)
 {
   uint8_t who = 0, v;
-  HAL_StatusTypeDef st = HAL_I2C_Mem_Read(&hi2c1, MPU_ADDR, 0x75, I2C_MEMADD_SIZE_8BIT, &who, 1, 50);
-  dbg_st = (uint8_t)st; dbg_who = who;
-  if (st != HAL_OK) return 0;
+  if (HAL_I2C_Mem_Read(&hi2c1, MPU_ADDR, 0x75, I2C_MEMADD_SIZE_8BIT, &who, 1, 50) != HAL_OK) return 0;
   if (who != 0x68 && who != 0x70) return 0;
   v = 0x00; HAL_I2C_Mem_Write(&hi2c1, MPU_ADDR, 0x6B, I2C_MEMADD_SIZE_8BIT, &v, 1, 50); /* wake, internal osc */
   HAL_Delay(50);
@@ -409,17 +406,6 @@ void app_init(void)
 
 void app_loop(void)
 {
-  /* DEBUG: report MPU6050 init result via the status frame */
-  static uint32_t dbg_t;
-  if (!sensor_ok && (HAL_GetTick() - dbg_t) > 500) {
-    dbg_t = HAL_GetTick();
-    uint8_t dd[8] = {0};
-    dd[0] = 1 << 4;              /* SENSOR-FAULT flag */
-    put16(&dd[2], dbg_who);      /* shows as "tach" in monitor.py */
-    put16(&dd[4], dbg_st);       /* shows as "miss" in monitor.py */
-    send_frame(0x01FF, dd);
-  }
-
   if (pwm_req != pwm_cmd) {                             /* apply command, relearn baseline */
     pwm_cmd = pwm_req;
     __HAL_TIM_SET_COMPARE(&htim1, TIM_CHANNEL_1, (uint32_t)pwm_cmd * (PWM_ARR + 1u) / 100u);
