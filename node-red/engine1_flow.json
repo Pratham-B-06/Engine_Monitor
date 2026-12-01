@@ -1,0 +1,1090 @@
+[
+    {
+        "id": "6cafbf743fefd010",
+        "type": "tab",
+        "label": "Flow 1",
+        "disabled": false,
+        "info": "",
+        "env": []
+    },
+    {
+        "id": "tabE1",
+        "type": "tab",
+        "label": "Engine1 Dashboard",
+        "disabled": false,
+        "info": "STM32 -> ESP32 -> Mosquitto -> this dashboard. PWM slider -> engine1/cmd -> ESP32 -> STM32."
+    },
+    {
+        "id": "b1",
+        "type": "mqtt-broker",
+        "name": "local",
+        "broker": "localhost",
+        "port": "1883",
+        "clientid": "",
+        "autoConnect": true,
+        "usetls": false,
+        "protocolVersion": "4",
+        "keepalive": "60",
+        "cleansession": true
+    },
+    {
+        "id": "t1",
+        "type": "ui_tab",
+        "name": "Engine Monitor",
+        "icon": "dashboard",
+        "order": 1
+    },
+    {
+        "id": "gr1",
+        "type": "ui_group",
+        "name": "Live",
+        "tab": "t1",
+        "order": 1,
+        "disp": true,
+        "width": 6
+    },
+    {
+        "id": "df6c1e4a3ef1865e",
+        "type": "ui_base",
+        "theme": {
+            "name": "theme-light",
+            "lightTheme": {
+                "default": "#0094CE",
+                "baseColor": "#0094CE",
+                "baseFont": "-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Oxygen-Sans,Ubuntu,Cantarell,Helvetica Neue,sans-serif",
+                "edited": false
+            },
+            "darkTheme": {
+                "default": "#097479",
+                "baseColor": "#097479",
+                "baseFont": "-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Oxygen-Sans,Ubuntu,Cantarell,Helvetica Neue,sans-serif",
+                "edited": false
+            },
+            "customTheme": {
+                "name": "Untitled Theme 1",
+                "default": "#4B7930",
+                "baseColor": "#4B7930",
+                "baseFont": "-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Oxygen-Sans,Ubuntu,Cantarell,Helvetica Neue,sans-serif"
+            },
+            "themeState": {
+                "base-color": {
+                    "default": "#0094CE",
+                    "value": "#0094CE",
+                    "edited": false
+                },
+                "page-titlebar-backgroundColor": {
+                    "value": "#0094CE",
+                    "edited": false
+                },
+                "page-backgroundColor": {
+                    "value": "#fafafa",
+                    "edited": false
+                },
+                "page-sidebar-backgroundColor": {
+                    "value": "#ffffff",
+                    "edited": false
+                },
+                "group-textColor": {
+                    "value": "#1bbfff",
+                    "edited": false
+                },
+                "group-borderColor": {
+                    "value": "#ffffff",
+                    "edited": false
+                },
+                "group-backgroundColor": {
+                    "value": "#ffffff",
+                    "edited": false
+                },
+                "widget-textColor": {
+                    "value": "#111111",
+                    "edited": false
+                },
+                "widget-backgroundColor": {
+                    "value": "#0094ce",
+                    "edited": false
+                },
+                "widget-borderColor": {
+                    "value": "#ffffff",
+                    "edited": false
+                },
+                "base-font": {
+                    "value": "-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Oxygen-Sans,Ubuntu,Cantarell,Helvetica Neue,sans-serif"
+                }
+            },
+            "angularTheme": {
+                "primary": "indigo",
+                "accents": "blue",
+                "warn": "red",
+                "background": "grey",
+                "palette": "light"
+            }
+        },
+        "site": {
+            "name": "Node-RED Dashboard",
+            "hideToolbar": "false",
+            "allowSwipe": "false",
+            "lockMenu": "false",
+            "allowTempTheme": "true",
+            "dateFormat": "DD/MM/YYYY",
+            "sizes": {
+                "sx": 48,
+                "sy": 48,
+                "gx": 6,
+                "gy": 6,
+                "cx": 6,
+                "cy": 6,
+                "px": 0,
+                "py": 0
+            }
+        }
+    },
+    {
+        "id": "brkE1",
+        "type": "mqtt-broker",
+        "name": "Mosquitto (laptop)",
+        "broker": "localhost",
+        "port": "1883",
+        "clientid": "",
+        "autoConnect": true,
+        "usetls": false,
+        "protocolVersion": "4",
+        "keepalive": "60",
+        "cleansession": true,
+        "autoUnsubscribe": true,
+        "birthTopic": "",
+        "birthQos": "0",
+        "birthPayload": "",
+        "birthMsg": {},
+        "closeTopic": "",
+        "closeQos": "0",
+        "closePayload": "",
+        "closeMsg": {},
+        "willTopic": "",
+        "willQos": "0",
+        "willPayload": "",
+        "willMsg": {},
+        "userProps": "",
+        "sessionExpiry": ""
+    },
+    {
+        "id": "uitabE1",
+        "type": "ui_tab",
+        "name": "Engine Monitor",
+        "icon": "dashboard",
+        "order": 1,
+        "disabled": false,
+        "hidden": false
+    },
+    {
+        "id": "g_vib",
+        "type": "ui_group",
+        "name": "Vibration",
+        "tab": "uitabE1",
+        "order": 1,
+        "disp": true,
+        "width": "6",
+        "collapse": false,
+        "className": ""
+    },
+    {
+        "id": "g_rpm",
+        "type": "ui_group",
+        "name": "Speed (RPM)",
+        "tab": "uitabE1",
+        "order": 2,
+        "disp": true,
+        "width": "6",
+        "collapse": false,
+        "className": ""
+    },
+    {
+        "id": "g_alm",
+        "type": "ui_group",
+        "name": "Alarms",
+        "tab": "uitabE1",
+        "order": 3,
+        "disp": true,
+        "width": "6",
+        "collapse": false,
+        "className": ""
+    },
+    {
+        "id": "g_lnk",
+        "type": "ui_group",
+        "name": "IoT link",
+        "tab": "uitabE1",
+        "order": 4,
+        "disp": true,
+        "width": "6",
+        "collapse": false,
+        "className": ""
+    },
+    {
+        "id": "g_ctl",
+        "type": "ui_group",
+        "name": "Motor control",
+        "tab": "uitabE1",
+        "order": 5,
+        "disp": true,
+        "width": "6",
+        "collapse": false,
+        "className": ""
+    },
+    {
+        "id": "ga_rms",
+        "type": "ui_gauge",
+        "z": "tabE1",
+        "name": "Vibration RMS",
+        "group": "g_vib",
+        "order": 1,
+        "width": 3,
+        "height": 3,
+        "gtype": "gage",
+        "title": "Vibration RMS",
+        "label": "g",
+        "format": "{{value}}",
+        "min": 0,
+        "max": "1",
+        "colors": [
+            "#00b500",
+            "#e6e600",
+            "#ca3838"
+        ],
+        "seg1": "",
+        "seg2": "",
+        "diff": false,
+        "className": "",
+        "x": 760,
+        "y": 60,
+        "wires": []
+    },
+    {
+        "id": "tx_freq",
+        "type": "ui_text",
+        "z": "tabE1",
+        "group": "g_vib",
+        "order": 2,
+        "width": 6,
+        "height": 1,
+        "name": "Dominant frequency",
+        "label": "Dominant frequency",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "className": "",
+        "style": false,
+        "font": "",
+        "fontSize": 16,
+        "color": "#000000",
+        "x": 760,
+        "y": 100,
+        "wires": []
+    },
+    {
+        "id": "tx_amp",
+        "type": "ui_text",
+        "z": "tabE1",
+        "group": "g_vib",
+        "order": 3,
+        "width": 6,
+        "height": 1,
+        "name": "1x amplitude",
+        "label": "1x amplitude",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "className": "",
+        "style": false,
+        "font": "",
+        "fontSize": 16,
+        "color": "#000000",
+        "x": 760,
+        "y": 140,
+        "wires": []
+    },
+    {
+        "id": "ch_rms",
+        "type": "ui_chart",
+        "z": "tabE1",
+        "name": "RMS trend (last 2 min)",
+        "group": "g_vib",
+        "order": 4,
+        "width": 6,
+        "height": 4,
+        "label": "RMS trend (last 2 min)",
+        "chartType": "line",
+        "legend": "true",
+        "xformat": "HH:mm:ss",
+        "interpolate": "linear",
+        "nodata": "waiting for data",
+        "dot": false,
+        "ymin": "",
+        "ymax": "",
+        "removeOlder": "2",
+        "removeOlderPoints": "",
+        "removeOlderUnit": "60",
+        "cutout": 0,
+        "useOneColor": false,
+        "useUTC": false,
+        "colors": [
+            "#1f77b4",
+            "#ff7f0e",
+            "#2ca02c",
+            "#d62728",
+            "#9467bd",
+            "#8c564b",
+            "#e377c2",
+            "#7f7f7f",
+            "#bcbd22"
+        ],
+        "outputs": 1,
+        "useDifferentColor": false,
+        "className": "",
+        "x": 760,
+        "y": 180,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "tx_live",
+        "type": "ui_text",
+        "z": "tabE1",
+        "group": "g_lnk",
+        "order": 1,
+        "width": 6,
+        "height": 1,
+        "name": "Sensor data",
+        "label": "Sensor data",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "className": "",
+        "style": false,
+        "font": "",
+        "fontSize": 16,
+        "color": "#000000",
+        "x": 760,
+        "y": 520,
+        "wires": []
+    },
+    {
+        "id": "fn_vib",
+        "type": "function",
+        "z": "tabE1",
+        "name": "split vibration",
+        "func": "const b=(t,c)=>`<span style=\"color:${c};font-weight:bold\">${t}</span>`;\nconst G=\"#2e7d32\", R=\"#ca3838\", A=\"#e6a000\";\nconst p = msg.payload;\nreturn [\n  {payload: p.rms_g},\n  {payload: p.freq_hz.toFixed(1) + ' Hz'},\n  {payload: p.amp1x_g.toFixed(3) + ' g'},\n  {topic: 'RMS (g)', payload: p.rms_g},\n  {payload: b('LIVE', G)}\n];",
+        "outputs": 5,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 460,
+        "y": 120,
+        "wires": [
+            [
+                "ga_rms"
+            ],
+            [
+                "tx_freq"
+            ],
+            [
+                "tx_amp"
+            ],
+            [
+                "ch_rms"
+            ],
+            [
+                "tx_live"
+            ]
+        ]
+    },
+    {
+        "id": "tr_stale",
+        "type": "trigger",
+        "z": "tabE1",
+        "name": "no data for 5 s",
+        "op1": "",
+        "op2": "<span style=\"color:#ca3838;font-weight:bold\">NO DATA</span>",
+        "op1type": "nul",
+        "op2type": "str",
+        "duration": "5",
+        "extend": true,
+        "overrideDelay": false,
+        "units": "s",
+        "reset": "",
+        "bytopic": "all",
+        "topic": "topic",
+        "outputs": 1,
+        "x": 460,
+        "y": 200,
+        "wires": [
+            [
+                "tx_live"
+            ]
+        ]
+    },
+    {
+        "id": "mq_vib",
+        "type": "mqtt in",
+        "z": "tabE1",
+        "name": "engine1/vibration",
+        "topic": "engine1/vibration",
+        "qos": "1",
+        "datatype": "json",
+        "broker": "brkE1",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 170,
+        "y": 140,
+        "wires": [
+            [
+                "fn_vib",
+                "tr_stale"
+            ]
+        ]
+    },
+    {
+        "id": "ga_fft",
+        "type": "ui_gauge",
+        "z": "tabE1",
+        "name": "FFT RPM",
+        "group": "g_rpm",
+        "order": 1,
+        "width": 3,
+        "height": 3,
+        "gtype": "gage",
+        "title": "FFT RPM",
+        "label": "rpm",
+        "format": "{{value}}",
+        "min": 0,
+        "max": "6000",
+        "colors": [
+            "#00b500",
+            "#e6e600",
+            "#ca3838"
+        ],
+        "seg1": "",
+        "seg2": "",
+        "diff": false,
+        "className": "",
+        "x": 760,
+        "y": 260,
+        "wires": []
+    },
+    {
+        "id": "ga_tach",
+        "type": "ui_gauge",
+        "z": "tabE1",
+        "name": "Tach RPM",
+        "group": "g_rpm",
+        "order": 2,
+        "width": 3,
+        "height": 3,
+        "gtype": "gage",
+        "title": "Tach RPM",
+        "label": "rpm",
+        "format": "{{value}}",
+        "min": 0,
+        "max": "6000",
+        "colors": [
+            "#00b500",
+            "#e6e600",
+            "#ca3838"
+        ],
+        "seg1": "",
+        "seg2": "",
+        "diff": false,
+        "className": "",
+        "x": 760,
+        "y": 300,
+        "wires": []
+    },
+    {
+        "id": "tx_err",
+        "type": "ui_text",
+        "z": "tabE1",
+        "group": "g_rpm",
+        "order": 3,
+        "width": 6,
+        "height": 1,
+        "name": "FFT vs tach error",
+        "label": "FFT vs tach error",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "className": "",
+        "style": false,
+        "font": "",
+        "fontSize": 16,
+        "color": "#000000",
+        "x": 760,
+        "y": 340,
+        "wires": []
+    },
+    {
+        "id": "ch_rpm",
+        "type": "ui_chart",
+        "z": "tabE1",
+        "name": "FFT vs tach RPM",
+        "group": "g_rpm",
+        "order": 4,
+        "width": 6,
+        "height": 4,
+        "label": "FFT vs tach RPM",
+        "chartType": "line",
+        "legend": "true",
+        "xformat": "HH:mm:ss",
+        "interpolate": "linear",
+        "nodata": "waiting for data",
+        "dot": false,
+        "ymin": "",
+        "ymax": "",
+        "removeOlder": "2",
+        "removeOlderPoints": "",
+        "removeOlderUnit": "60",
+        "cutout": 0,
+        "useOneColor": false,
+        "useUTC": false,
+        "colors": [
+            "#1f77b4",
+            "#ff7f0e",
+            "#2ca02c",
+            "#d62728",
+            "#9467bd",
+            "#8c564b",
+            "#e377c2",
+            "#7f7f7f",
+            "#bcbd22"
+        ],
+        "outputs": 1,
+        "useDifferentColor": false,
+        "className": "",
+        "x": 760,
+        "y": 380,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "fn_rpm",
+        "type": "function",
+        "z": "tabE1",
+        "name": "split rpm",
+        "func": "const p = msg.payload;\nconst err = (p.err_pct === null || p.err_pct === undefined) ? '--' : p.err_pct.toFixed(1) + ' %';\nreturn [\n  {payload: p.fft},\n  {payload: p.tach},\n  {payload: err},\n  [{topic: 'FFT RPM', payload: p.fft}, {topic: 'Tach RPM', payload: p.tach}]\n];",
+        "outputs": 4,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 460,
+        "y": 320,
+        "wires": [
+            [
+                "ga_fft"
+            ],
+            [
+                "ga_tach"
+            ],
+            [
+                "tx_err"
+            ],
+            [
+                "ch_rpm"
+            ]
+        ]
+    },
+    {
+        "id": "mq_rpm",
+        "type": "mqtt in",
+        "z": "tabE1",
+        "name": "engine1/rpm",
+        "topic": "engine1/rpm",
+        "qos": "1",
+        "datatype": "json",
+        "broker": "brkE1",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 170,
+        "y": 320,
+        "wires": [
+            [
+                "fn_rpm"
+            ]
+        ]
+    },
+    {
+        "id": "tx_vib",
+        "type": "ui_text",
+        "z": "tabE1",
+        "group": "g_alm",
+        "order": 1,
+        "width": 6,
+        "height": 1,
+        "name": "Vibration alarm",
+        "label": "Vibration alarm",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "className": "",
+        "style": false,
+        "font": "",
+        "fontSize": 16,
+        "color": "#000000",
+        "x": 760,
+        "y": 440,
+        "wires": []
+    },
+    {
+        "id": "tx_stall",
+        "type": "ui_text",
+        "z": "tabE1",
+        "group": "g_alm",
+        "order": 2,
+        "width": 6,
+        "height": 1,
+        "name": "Stall alarm",
+        "label": "Stall alarm",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "className": "",
+        "style": false,
+        "font": "",
+        "fontSize": 16,
+        "color": "#000000",
+        "x": 760,
+        "y": 480,
+        "wires": []
+    },
+    {
+        "id": "tx_base",
+        "type": "ui_text",
+        "z": "tabE1",
+        "group": "g_alm",
+        "order": 3,
+        "width": 6,
+        "height": 1,
+        "name": "Baseline",
+        "label": "Baseline",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "className": "",
+        "style": false,
+        "font": "",
+        "fontSize": 16,
+        "color": "#000000",
+        "x": 760,
+        "y": 720,
+        "wires": []
+    },
+    {
+        "id": "tx_fault",
+        "type": "ui_text",
+        "z": "tabE1",
+        "group": "g_alm",
+        "order": 4,
+        "width": 6,
+        "height": 1,
+        "name": "MPU6050 sensor",
+        "label": "MPU6050 sensor",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "className": "",
+        "style": false,
+        "font": "",
+        "fontSize": 16,
+        "color": "#000000",
+        "x": 760,
+        "y": 760,
+        "wires": []
+    },
+    {
+        "id": "fn_stat",
+        "type": "function",
+        "z": "tabE1",
+        "name": "status badges",
+        "func": "const b=(t,c)=>`<span style=\"color:${c};font-weight:bold\">${t}</span>`;\nconst G=\"#2e7d32\", R=\"#ca3838\", A=\"#e6a000\";\nconst p = msg.payload;\nreturn [\n  {payload: p.vib_alarm ? b('ALARM', R) : b('normal', G)},\n  {payload: p.stall ? b('STALL', R) : b('ok', G)},\n  {payload: p.baseline_ready ? b('ready', G) : b('learning ' + p.baseline_pct + ' %', A)},\n  {payload: p.sensor_fault ? b('FAULT', R) : b('ok', G)}\n];",
+        "outputs": 4,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 460,
+        "y": 480,
+        "wires": [
+            [
+                "tx_vib"
+            ],
+            [
+                "tx_stall"
+            ],
+            [
+                "tx_base"
+            ],
+            [
+                "tx_fault"
+            ]
+        ]
+    },
+    {
+        "id": "mq_stat",
+        "type": "mqtt in",
+        "z": "tabE1",
+        "name": "engine1/status",
+        "topic": "engine1/status",
+        "qos": "1",
+        "datatype": "json",
+        "broker": "brkE1",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 170,
+        "y": 480,
+        "wires": [
+            [
+                "fn_stat"
+            ]
+        ]
+    },
+    {
+        "id": "tx_esp",
+        "type": "ui_text",
+        "z": "tabE1",
+        "group": "g_lnk",
+        "order": 2,
+        "width": 6,
+        "height": 1,
+        "name": "ESP32 gateway",
+        "label": "ESP32 gateway",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "className": "",
+        "style": false,
+        "font": "",
+        "fontSize": 16,
+        "color": "#000000",
+        "x": 760,
+        "y": 820,
+        "wires": []
+    },
+    {
+        "id": "tx_stm",
+        "type": "ui_text",
+        "z": "tabE1",
+        "group": "g_lnk",
+        "order": 3,
+        "width": 6,
+        "height": 1,
+        "name": "STM32 link",
+        "label": "STM32 link",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "className": "",
+        "style": false,
+        "font": "",
+        "fontSize": 16,
+        "color": "#000000",
+        "x": 760,
+        "y": 860,
+        "wires": []
+    },
+    {
+        "id": "tx_frames",
+        "type": "ui_text",
+        "z": "tabE1",
+        "group": "g_lnk",
+        "order": 4,
+        "width": 6,
+        "height": 1,
+        "name": "Frames (ok / bad)",
+        "label": "Frames (ok / bad)",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "className": "",
+        "style": false,
+        "font": "",
+        "fontSize": 16,
+        "color": "#000000",
+        "x": 760,
+        "y": 900,
+        "wires": []
+    },
+    {
+        "id": "tx_rssi",
+        "type": "ui_text",
+        "z": "tabE1",
+        "group": "g_lnk",
+        "order": 5,
+        "width": 6,
+        "height": 1,
+        "name": "Wi-Fi signal",
+        "label": "Wi-Fi signal",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "className": "",
+        "style": false,
+        "font": "",
+        "fontSize": 16,
+        "color": "#000000",
+        "x": 760,
+        "y": 940,
+        "wires": []
+    },
+    {
+        "id": "fn_online",
+        "type": "function",
+        "z": "tabE1",
+        "name": "online badge",
+        "func": "const b=(t,c)=>`<span style=\"color:${c};font-weight:bold\">${t}</span>`;\nconst G=\"#2e7d32\", R=\"#ca3838\", A=\"#e6a000\";\nmsg.payload = (msg.payload === 'online') ? b('ONLINE', G) : b('OFFLINE', R);\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 460,
+        "y": 820,
+        "wires": [
+            [
+                "tx_esp"
+            ]
+        ]
+    },
+    {
+        "id": "mq_online",
+        "type": "mqtt in",
+        "z": "tabE1",
+        "name": "engine1/online",
+        "topic": "engine1/online",
+        "qos": "1",
+        "datatype": "utf8",
+        "broker": "brkE1",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 170,
+        "y": 820,
+        "wires": [
+            [
+                "fn_online"
+            ]
+        ]
+    },
+    {
+        "id": "fn_gw",
+        "type": "function",
+        "z": "tabE1",
+        "name": "gateway info",
+        "func": "const b=(t,c)=>`<span style=\"color:${c};font-weight:bold\">${t}</span>`;\nconst G=\"#2e7d32\", R=\"#ca3838\", A=\"#e6a000\";\nconst p = msg.payload;\nreturn [\n  {payload: p.link ? b('UP', G) : b('DOWN', R)},\n  {payload: p.frames_ok + ' / ' + p.frames_bad},\n  {payload: p.rssi + ' dBm'}\n];",
+        "outputs": 3,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 460,
+        "y": 900,
+        "wires": [
+            [
+                "tx_stm"
+            ],
+            [
+                "tx_frames"
+            ],
+            [
+                "tx_rssi"
+            ]
+        ]
+    },
+    {
+        "id": "mq_gw",
+        "type": "mqtt in",
+        "z": "tabE1",
+        "name": "engine1/gateway",
+        "topic": "engine1/gateway",
+        "qos": "1",
+        "datatype": "json",
+        "broker": "brkE1",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 170,
+        "y": 900,
+        "wires": [
+            [
+                "fn_gw"
+            ]
+        ]
+    },
+    {
+        "id": "mo_cmd",
+        "type": "mqtt out",
+        "z": "tabE1",
+        "name": "engine1/cmd",
+        "topic": "engine1/cmd",
+        "qos": "1",
+        "retain": "false",
+        "respTopic": "",
+        "contentType": "",
+        "userProps": "",
+        "correl": "",
+        "expiry": "",
+        "broker": "brkE1",
+        "x": 760,
+        "y": 1000,
+        "wires": []
+    },
+    {
+        "id": "fn_cmd",
+        "type": "function",
+        "z": "tabE1",
+        "name": "to command",
+        "func": "msg.payload = String(Math.round(Number(msg.payload)));\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 460,
+        "y": 1000,
+        "wires": [
+            [
+                "mo_cmd"
+            ]
+        ]
+    },
+    {
+        "id": "sl_pwm",
+        "type": "ui_slider",
+        "z": "tabE1",
+        "name": "PWM slider",
+        "label": "Motor PWM %",
+        "tooltip": "",
+        "group": "g_ctl",
+        "order": 1,
+        "width": 6,
+        "height": 1,
+        "passthru": false,
+        "outs": "end",
+        "topic": "",
+        "topicType": "str",
+        "min": 0,
+        "max": "100",
+        "step": "5",
+        "className": "",
+        "x": 170,
+        "y": 1000,
+        "wires": [
+            [
+                "fn_cmd"
+            ]
+        ]
+    },
+    {
+        "id": "tx_pwm",
+        "type": "ui_text",
+        "z": "tabE1",
+        "group": "g_ctl",
+        "order": 2,
+        "width": 6,
+        "height": 1,
+        "name": "PWM applied",
+        "label": "PWM applied",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "className": "",
+        "style": false,
+        "font": "",
+        "fontSize": 16,
+        "color": "#000000",
+        "x": 760,
+        "y": 1060,
+        "wires": []
+    },
+    {
+        "id": "fn_pwm",
+        "type": "function",
+        "z": "tabE1",
+        "name": "add %",
+        "func": "msg.payload = msg.payload + ' %';\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 460,
+        "y": 1060,
+        "wires": [
+            [
+                "tx_pwm"
+            ]
+        ]
+    },
+    {
+        "id": "mq_pwm",
+        "type": "mqtt in",
+        "z": "tabE1",
+        "name": "engine1/pwm",
+        "topic": "engine1/pwm",
+        "qos": "1",
+        "datatype": "utf8",
+        "broker": "brkE1",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 170,
+        "y": 1060,
+        "wires": [
+            [
+                "fn_pwm"
+            ]
+        ]
+    },
+    {
+        "id": "dbg_all",
+        "type": "debug",
+        "z": "tabE1",
+        "name": "all engine1 messages",
+        "active": false,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "true",
+        "targetType": "full",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 480,
+        "y": 1140,
+        "wires": []
+    },
+    {
+        "id": "mq_all",
+        "type": "mqtt in",
+        "z": "tabE1",
+        "name": "engine1/#",
+        "topic": "engine1/#",
+        "qos": "1",
+        "datatype": "auto-detect",
+        "broker": "brkE1",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 170,
+        "y": 1140,
+        "wires": [
+            [
+                "dbg_all"
+            ]
+        ]
+    }
+]
