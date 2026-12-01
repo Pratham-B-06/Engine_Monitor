@@ -225,6 +225,9 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
 {
   if (htim->Instance == TIM7) {                 /* 1 kHz sample tick */
     if (hi2c1.State != HAL_I2C_STATE_READY) { missed++; return; }
+    /* TODO: move out of ISR. HAL_I2C_Mem_Read_DMA polls the BUSY flag and the
+     * address phase (I2C_RequestMemoryRead) here, ~70+ us every 1 ms, and can
+     * deadlock against I2C/DMA IRQs (prio 2) if the bus stays BUSY. */
     if (HAL_I2C_Mem_Read_DMA(&hi2c1, MPU_ADDR, 0x3B, I2C_MEMADD_SIZE_8BIT, dma_buf, 6) != HAL_OK) missed++;
   } else if (htim->Instance == TIM3) {          /* tach timer overflow */
     tach_ovf++;
@@ -370,16 +373,17 @@ static void process_window(const int16_t (*b)[3])
 /* ---------------- public ---------------- */
 void app_init(void)
 {
-  /* priorities: sample tick > tach capture > I2C/DMA > UART */
-  HAL_NVIC_SetPriority(TIM7_IRQn, 0, 0);
+  /* priorities: UART RX = 0 (1-byte HW buffer, must preempt the polled I2C start
+   * in TIM7 or bytes are lost to overrun) > sample tick / tach = 1 > I2C/DMA = 2 */
+  HAL_NVIC_SetPriority(TIM7_IRQn, 1, 0);
   HAL_NVIC_SetPriority(TIM3_IRQn, 1, 0);
   HAL_NVIC_SetPriority(I2C1_EV_IRQn, 2, 0);
   HAL_NVIC_SetPriority(I2C1_ER_IRQn, 2, 0);
   HAL_NVIC_SetPriority(DMA1_Stream0_IRQn, 2, 0);
   uart2_init();
-  HAL_NVIC_SetPriority(USART2_IRQn, 3, 0);
+  HAL_NVIC_SetPriority(USART2_IRQn, 0, 0);
   HAL_NVIC_EnableIRQ(USART2_IRQn);
-  HAL_NVIC_SetPriority(USART1_IRQn, 3, 0);              /* huart1 already set up by MX_USART1_UART_Init() */
+  HAL_NVIC_SetPriority(USART1_IRQn, 0, 0);             /* huart1 already set up by MX_USART1_UART_Init() */
   HAL_NVIC_EnableIRQ(USART1_IRQn);
 
   for (uint16_t i = 0; i < N; i++) hann[i] = 0.5f - 0.5f * cosf(2.0f * 3.14159265f * (float)i / (float)(N - 1));
