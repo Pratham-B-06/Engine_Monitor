@@ -73,6 +73,8 @@ static volatile uint8_t  w_active;
 static volatile uint8_t  w_ready;      /* 1 + buffer index when ready: 0 none, 1 buf0, 2 buf1 */
 static uint8_t  dma_buf[6];
 static volatile uint16_t missed, i2c_err, overrun;
+static volatile uint32_t i2c_reads;    /* completed MPU reads (DMA RX complete) */
+static volatile uint32_t recoveries;   /* I2C bus recovery attempts (read over SWD) */
 static uint8_t  sensor_ok;
 
 static arm_rfft_fast_instance_f32 rfft;
@@ -225,6 +227,9 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
 {
   if (htim->Instance == TIM7) {                 /* 1 kHz sample tick */
     if (hi2c1.State != HAL_I2C_STATE_READY) { missed++; return; }
+    /* bus still BUSY: skip this sample instead of letting HAL spin ~25 ms in the
+     * ISR (which starved the main loop forever). Stuck bus shows as missed ~1000/s. */
+    if (__HAL_I2C_GET_FLAG(&hi2c1, I2C_FLAG_BUSY)) { missed++; return; }
     /* TODO: move out of ISR. HAL_I2C_Mem_Read_DMA polls the BUSY flag and the
      * address phase (I2C_RequestMemoryRead) here, ~70+ us every 1 ms, and can
      * deadlock against I2C/DMA IRQs (prio 2) if the bus stays BUSY. */
@@ -237,6 +242,7 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
 void HAL_I2C_MemRxCpltCallback(I2C_HandleTypeDef *hi2c)
 {
   if (hi2c->Instance != I2C1) return;
+  i2c_reads++;
   int16_t *s = win[w_active][w_idx];
   s[0] = (int16_t)((dma_buf[0] << 8) | dma_buf[1]);
   s[1] = (int16_t)((dma_buf[2] << 8) | dma_buf[3]);
@@ -300,6 +306,88 @@ void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart)
 {
   if (huart->Instance == USART2)      HAL_UART_Receive_IT(&huart2, &rx2.byte, 1);
   else if (huart->Instance == USART1) HAL_UART_Receive_IT(&huart1, &rx1.byte, 1);
+}
+
+/* ---------------- I2C bus recovery (main loop only) ---------------- */
+extern DMA_HandleTypeDef hdma_i2c1_rx;
+
+/* HAL I2C_ITError (stm32f4xx_hal_i2c.c:6443) dereferences hdmatx without a NULL
+ * check. With hdmatx == NULL it calls a garbage pointer (Default_Handler) from
+ * the I2C1_ER IRQ and the board hangs. A READY dummy makes it take the hdmarx
+ * abort path. The other unguarded use (I2C_Slave_STOPF) is slave-mode only. */
+static DMA_HandleTypeDef i2c1_no_tx = { .State = HAL_DMA_STATE_READY };
+
+static void i2c_link_dma(void)
+{
+  __HAL_LINKDMA(&hi2c1, hdmarx, hdma_i2c1_rx);
+  hi2c1.hdmatx = &i2c1_no_tx;
+}
+
+#define I2C_SCL GPIO_PIN_8
+#define I2C_SDA GPIO_PIN_9
+static void bb_delay(void) { for (volatile uint32_t i = 0; i < 20u; i++) { } }   /* ~5-10 us @ 16 MHz */
+static inline void scl_set(uint8_t h) { GPIOB->BSRR = h ? I2C_SCL : (uint32_t)I2C_SCL << 16; }
+static inline void sda_set(uint8_t h) { GPIOB->BSRR = h ? I2C_SDA : (uint32_t)I2C_SDA << 16; }
+static inline uint8_t sda_get(void)   { return (GPIOB->IDR & I2C_SDA) != 0; }
+
+/* Returns 1 if the MPU answers again. Blocking (bit-bang + mpu_init's HAL_Delay):
+ * call from the main loop only, never from an ISR. */
+static uint8_t i2c_bus_recover(void)
+{
+  GPIO_InitTypeDef g = {0};
+
+  recoveries++;
+  HAL_TIM_Base_Stop_IT(&htim7);                  /* no new reads from the ISR */
+  HAL_I2C_DeInit(&hi2c1);                        /* MspDeInit: RX DMA off, I2C1 IRQs off, clock off */
+
+  GPIOB->BSRR = I2C_SCL | I2C_SDA;               /* release both lines, then go GPIO open-drain */
+  g.Pin = I2C_SCL | I2C_SDA;
+  g.Mode = GPIO_MODE_OUTPUT_OD;
+  g.Pull = GPIO_NOPULL;                          /* same as MspInit: external pull-ups */
+  g.Speed = GPIO_SPEED_FREQ_HIGH;
+  HAL_GPIO_Init(GPIOB, &g);
+  bb_delay();
+
+  for (uint8_t i = 0; i < 9u && !sda_get(); i++) {   /* clock out a slave holding SDA */
+    scl_set(0); bb_delay(); scl_set(1); bb_delay();
+  }
+  scl_set(0); bb_delay(); sda_set(0); bb_delay(); /* STOP: SDA low -> high while SCL high */
+  scl_set(1); bb_delay(); sda_set(1); bb_delay();
+
+  __HAL_RCC_I2C1_CLK_ENABLE();                   /* SWRST needs the peripheral clock */
+  I2C1->CR1 |= I2C_CR1_SWRST;                    /* clears a stuck BUSY flag */
+  I2C1->CR1 &= ~I2C_CR1_SWRST;
+
+  MX_I2C1_Init();                                /* MspInit: pins back to AF_OD, DMA re-init */
+  HAL_NVIC_SetPriority(I2C1_EV_IRQn, 2, 0);      /* MspInit sets these to 0; keep app_init's 2 */
+  HAL_NVIC_SetPriority(I2C1_ER_IRQn, 2, 0);
+  i2c_link_dma();
+
+  w_idx = 0;                                     /* drop the partial window (TIM7 + I2C IRQs off) */
+  sensor_ok = mpu_init();
+  if (sensor_ok) HAL_TIM_Base_Start_IT(&htim7);
+  return sensor_ok;
+}
+
+/* Trigger: an I2C error was reported, or the BUSY guard / State check skipped
+ * 20+ samples with no completed read. On failure, retry every 500 ms. */
+static void i2c_watchdog(void)
+{
+  static uint16_t err_seen, miss_mark;
+  static uint32_t reads_seen, retry_tick;
+  static uint8_t  retry;
+
+  uint32_t reads = i2c_reads;
+  if (reads != reads_seen) { reads_seen = reads; miss_mark = missed; }
+
+  uint8_t trig = (i2c_err != err_seen)
+              || ((uint16_t)(missed - miss_mark) >= 20u)
+              || (retry && (HAL_GetTick() - retry_tick) >= 500u);
+  if (!trig) return;
+
+  retry = !i2c_bus_recover();
+  retry_tick = HAL_GetTick();
+  err_seen = i2c_err; miss_mark = missed; reads_seen = i2c_reads;
 }
 
 /* ---------------- window processing ---------------- */
@@ -380,6 +468,7 @@ void app_init(void)
   HAL_NVIC_SetPriority(I2C1_EV_IRQn, 2, 0);
   HAL_NVIC_SetPriority(I2C1_ER_IRQn, 2, 0);
   HAL_NVIC_SetPriority(DMA1_Stream0_IRQn, 2, 0);
+  i2c_link_dma();                                       /* dummy hdmatx: see I2C bus recovery */
   uart2_init();
   HAL_NVIC_SetPriority(USART2_IRQn, 0, 0);
   HAL_NVIC_EnableIRQ(USART2_IRQn);
@@ -410,6 +499,8 @@ void app_init(void)
 
 void app_loop(void)
 {
+  i2c_watchdog();
+
   if (pwm_req != pwm_cmd) {                             /* apply command, relearn baseline */
     pwm_cmd = pwm_req;
     __HAL_TIM_SET_COMPARE(&htim1, TIM_CHANNEL_1, (uint32_t)pwm_cmd * (PWM_ARR + 1u) / 100u);
